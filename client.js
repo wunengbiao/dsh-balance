@@ -78,7 +78,6 @@ window.__ModuleLoader__.load({
       panels: '面板',
       themeToLight: '切换到浅色',
       themeToDark: '切换到深色',
-      importChats: '导入会话',
       modeChat: '对话模式',
       modeCode: '写代码模式',
       modeChatLabel: '对话',
@@ -104,7 +103,6 @@ window.__ModuleLoader__.load({
       panels: 'Panels',
       themeToLight: 'Switch to light',
       themeToDark: 'Switch to dark',
-      importChats: 'Import chats',
       modeChat: 'Chat mode',
       modeCode: 'Code mode',
       modeChatLabel: 'Chat',
@@ -221,17 +219,6 @@ window.__ModuleLoader__.load({
       ':root:has(.dshb-card) [data-sidebar-scrollport] nav div:has(> button[aria-label="Plug-ins"]),',
       ':root:has(.dshb-card) [data-sidebar-scrollport] nav div:has(> button[aria-label="プラグイン"])',
       '{display:none}',
-      // The DeepSeek session importer moves onto this card; its own trigger is
-      // hidden by accessible name in every shipped locale.
-      ':root:has(.dshb-card) button[aria-label="导入 DeepSeek 会话"],',
-      ':root:has(.dshb-card) button[aria-label="Import DeepSeek chats"],',
-      ':root:has(.dshb-card) button[aria-label="DeepSeek のチャットをインポート"],',
-      ':root:has(.dshb-card) button[aria-label="Importar chats de DeepSeek"],',
-      ':root:has(.dshb-card) button[aria-label="Importer des discussions DeepSeek"],',
-      ':root:has(.dshb-card) button[aria-label="DeepSeek-Chats importieren"],',
-      ':root:has(.dshb-card) button[aria-label="Импортировать чаты DeepSeek"],',
-      ':root:has(.dshb-card) button[aria-label="Importar conversas do DeepSeek"]',
-      '{display:none}',
       // The New Session row is gone too; the brand mark and each workspace row
       // still start sessions, so the action stays reachable.
       ':root:has(.dshb-card) [class*="_newSessionRow"]',
@@ -338,17 +325,6 @@ window.__ModuleLoader__.load({
     function CodeGlyph () {
       return h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
         h('path', { d: 'M6.1 4.6 2.8 8l3.3 3.4M9.9 4.6 13.2 8l-3.3 3.4' }))
-    }
-
-    /** Session-import glyph. */
-    function ImportGlyph ({ size = 14 }) {
-      const Icon = primitives === undefined
-        ? undefined
-        : (primitives.IconImportOutlineMedium ?? primitives.IconUploadOutlineMedium)
-      if (typeof Icon === 'function') return h(Icon, { size })
-      return h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', 'aria-hidden': true },
-        h('path', { d: 'M8 2.2v7.4M5.2 4.9 8 2.2l2.8 2.7' }),
-        h('path', { d: 'M3 9.6v2.6a1.4 1.4 0 0 0 1.4 1.4h7.2a1.4 1.4 0 0 0 1.4-1.4V9.6' }))
     }
 
     /** Theme toggle glyph: shows the scheme the button switches TO. */
@@ -614,24 +590,6 @@ window.__ModuleLoader__.load({
           },
         }, h(ThemeGlyph, { to: targetScheme, size: 14 }))
 
-        // The importer owns its dialog and exposes no service, so the card
-        // activates its trigger. The trigger stays in the DOM (hidden) for this.
-        const IMPORT_LABELS = [
-          '导入 DeepSeek 会话', 'Import DeepSeek chats', 'DeepSeek のチャットをインポート',
-          'Importar chats de DeepSeek', 'Importer des discussions DeepSeek', 'DeepSeek-Chats importieren',
-          'Импортировать чаты DeepSeek', 'Importar conversas do DeepSeek',
-        ]
-        const importButton = h('button', {
-          type: 'button', className: 'dshb-icon', title: tr('importChats'), 'aria-label': tr('importChats'),
-          onClick: () => {
-            for (const label of IMPORT_LABELS) {
-              const trigger = document.querySelector('button[aria-label="' + label + '"]')
-              if (trigger !== null) { trigger.click(); return }
-            }
-            if (typeof openSettings === 'function') openSettings()
-          },
-        }, h(ImportGlyph, { size: 14 }))
-
         const gear = h('button', {
           type: 'button', className: 'dshb-icon', title: tr('settings'), 'aria-label': tr('settings'),
           onClick: () => { if (typeof openSettings === 'function') openSettings() },
@@ -686,7 +644,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dshb-top' }, caption, h('span', { className: 'dshb-tools' }, gear)),
             hero,
             h('div', { className: 'dshb-foot' },
-              h('span', { className: 'dshb-tools' }, importButton, pluginsButton, themeButton, moreControl),
+              h('span', { className: 'dshb-tools' }, pluginsButton, themeButton, moreControl),
               modeControl)))
       }
     }
