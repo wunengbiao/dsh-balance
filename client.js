@@ -555,9 +555,32 @@ window.__ModuleLoader__.load({
             setHasMode(next !== null)
           }
           read()
-          const observer = new MutationObserver(read)
-          observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'class'] })
-          return () => observer.disconnect()
+          // The switch mounts and unmounts with the sidebar's measured placement,
+          // so node insertions/removals must re-read too. An attributes-only watch
+          // missed the remount (React sets aria-pressed/class before inserting the
+          // fresh buttons), leaving the pill hidden until some unrelated class or
+          // aria change happened to fire. Coalesce bursts into one read per frame:
+          // body-level childList is noisy, and read() is cheap.
+          let frame = 0
+          const schedule = () => {
+            if (frame !== 0) return
+            if (typeof requestAnimationFrame !== 'function') { read(); return }
+            frame = requestAnimationFrame(() => {
+              frame = 0
+              read()
+            })
+          }
+          const observer = new MutationObserver(schedule)
+          observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['aria-pressed', 'class'],
+          })
+          return () => {
+            observer.disconnect()
+            if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
+          }
         }, [])
 
         const chooseMode = (index) => {
