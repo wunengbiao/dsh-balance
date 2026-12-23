@@ -84,6 +84,7 @@ window.__ModuleLoader__.load({
       modeCodeLabel: '写代码',
       modeGroup: '输入模式',
       eyebrow: 'BALANCE · 余额',
+      updated: '更新于',
     }
     const en = {
       balance: 'Balance',
@@ -109,6 +110,7 @@ window.__ModuleLoader__.load({
       modeCodeLabel: 'Code',
       modeGroup: 'Composer mode',
       eyebrow: 'BALANCE',
+      updated: 'Updated',
     }
 
     /** Base stylesheet; the panel-list override is appended only when this plugin can replace it. */
@@ -138,6 +140,9 @@ window.__ModuleLoader__.load({
       '.dshb-hero[data-warn="true"]{color:var(--dsw-alias-state-warn-primary)}',
       '.dshb-hero[data-muted="true"]{font-size:13px;font-weight:550;letter-spacing:0;line-height:1.6;',
       'color:var(--dsw-alias-label-secondary)}',
+      '.dshb-updated{align-self:flex-end;flex:none;padding-bottom:3px;font-size:10px;font-weight:500;',
+      'letter-spacing:0;line-height:1.2;font-variant-numeric:normal;',
+      'color:var(--dsw-alias-label-tertiary,rgb(151,157,166));white-space:nowrap}',
       '.dshb-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding-top:8px;',
       'border-top:1px solid var(--dsw-alias-border-l1)}',
       '.dshb-modes{display:inline-flex;align-items:center;gap:2px;padding:2px;flex:none;border:0;border-radius:999px}',
@@ -290,6 +295,19 @@ window.__ModuleLoader__.load({
       return symbol + Number(integer).toLocaleString('en-US') + '.' + fraction
     }
 
+    /**
+     * Render an ISO timestamp as local wall-clock `HH:MM`.
+     * @param {unknown} iso - ISO date string from a balance payload.
+     * @returns {string} display time, or an empty string when unparseable.
+     */
+    function formatUpdated (iso) {
+      if (typeof iso !== 'string' || iso.length === 0) return ''
+      const date = new Date(iso)
+      if (Number.isNaN(date.getTime())) return ''
+      const pad = (value) => String(value).padStart(2, '0')
+      return pad(date.getHours()) + ':' + pad(date.getMinutes())
+    }
+
     /** Local copy of the settings gear, used when primitives are unavailable. */
     function GearGlyph ({ size = 14 }) {
       const Icon = primitives === undefined ? undefined : primitives.IconSettingsOutlineMedium
@@ -382,6 +400,9 @@ window.__ModuleLoader__.load({
         const tr = (key) => text(t, active, key)
 
         const [payload, setPayload] = React.useState(undefined)
+        // Last successful answer, kept across failures so the card can keep
+        // showing the old amount with the time it was actually read.
+        const [lastGood, setLastGood] = React.useState(undefined)
         const [panels, setPanels] = React.useState([])
         const [menuOpen, setMenuOpen] = React.useState(false)
         const [mode, setMode] = React.useState(() => readMode())
@@ -399,7 +420,18 @@ window.__ModuleLoader__.load({
               headers: { accept: 'application/json' }, cache: 'no-store',
             })
             const next = await response.json()
-            if (alive.current) setPayload(next)
+            if (!alive.current) return
+            setPayload(next)
+            if (next?.ok === true && next.configured === false) {
+              setLastGood(undefined)
+            } else {
+              const good = next?.ok === true && next.configured === true && Array.isArray(next.wallets)
+                ? next
+                : next?.ok === false && next.stale?.ok === true && Array.isArray(next.stale.wallets)
+                  ? next.stale
+                  : undefined
+              if (good !== undefined) setLastGood(good)
+            }
           } catch (error) {
             if (!alive.current) return
             setPayload((previous) => previous !== undefined && previous.ok === true
@@ -453,10 +485,14 @@ window.__ModuleLoader__.load({
           return typeof off === 'function' ? off : undefined
         }, [])
 
-        const wallets = payload?.ok === true && payload.configured === true && Array.isArray(payload.wallets) ? payload.wallets : []
+        const fresh = payload?.ok === true && payload.configured === true && Array.isArray(payload.wallets) ? payload : undefined
+        const wallets = fresh === undefined ? [] : fresh.wallets
         const primary = wallets[0]
-        const stale = payload?.ok === false ? undefined : undefined
-        const shown = primary ?? stale?.wallets?.[0]
+        // A failed read keeps the last good amount instead of replacing it with
+        // an error line; the tiny update time tells how stale it is.
+        const shown = primary ?? lastGood?.wallets?.[0]
+        const updatedAt = primary !== undefined ? fresh?.fetchedAt : lastGood?.fetchedAt
+        const updatedText = formatUpdated(updatedAt)
         const amount = shown === undefined ? undefined : formatMoney(shown.total, shown.currency)
         const low = shown !== undefined && Number(shown.total) < LOW_BALANCE
         const failed = payload !== undefined && payload.ok === false
@@ -636,7 +672,12 @@ window.__ModuleLoader__.load({
           className: 'dshb-hero',
           'data-muted': muted ? 'true' : 'false',
           'data-warn': !muted && low ? 'true' : 'false',
-        }, leading)
+        }, leading, shown !== undefined && updatedText !== ''
+          ? h('span', {
+            className: 'dshb-updated',
+            title: typeof updatedAt === 'string' ? new Date(updatedAt).toLocaleString() : undefined,
+          }, tr('updated') + ' ' + updatedText)
+          : null)
 
         return h('div', { className: 'dshb-root' },
           h('style', null, css),
